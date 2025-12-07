@@ -22,4 +22,4 @@ $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	del /Q $(SRC_DIR)\*.o 2>nul & del /Q $(TARGET).exe 2>nul
+	rm -f $(SRC_DIR)/*.o $(TARGET).exe
