@@ -1,5 +1,5 @@
 CC      = gcc
-CFLAGS  = -Wall -Wextra -Isrc
+CFLAGS  = -Wall -Wextra -Isrc -IFreeRTOS/include -IFreeRTOS/portable/ThirdParty/GCC/Posix
 LDFLAGS =
 
 SRC_DIR = src
