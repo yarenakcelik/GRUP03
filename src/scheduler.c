@@ -1,90 +1,104 @@
 #include <stdio.h>
+
 #include "scheduler.h"
-//#include "tasks.h"      // Task, Task_RunOneSecond, Task_Suspend, Task_Finish KİSİ 4
-// #include "mlfq.h"       // Kişi 3 yazacak
+#include "tasks.h"
+#include "mlfq.h"
+
 #include "FreeRTOS.h"
 #include "queue.h"
 
 /* Scheduler iç durumu */
-static Task *currentTask = NULL;
-static QueueHandle_t rtQueue;   // Priority 0 (RT) görevler için FCFS kuyruk
+static Task *currentRT = NULL;        /* non-preemptive RT görevi (prio 0) */
+static Task *lastDispatched = NULL;   /* log için: CPU'ya en son kim seçildi */
+static QueueHandle_t rtQueue;         /* Priority 0 (RT) görevler için FCFS kuyruk */
 
 void Scheduler_Init(void)
 {
-    /* RT kuyruğunu oluştur */
-    rtQueue = xQueueCreate(10, sizeof(Task *));  // kapasite şimdilik 10
-    currentTask = NULL;
+    /* RT kuyruğu */
+    rtQueue = xQueueCreate(64, sizeof(Task *));
+    currentRT = NULL;
+    lastDispatched = NULL;
+
+    /* Kullanıcı görevleri için MLFQ */
+    MLFQ_Init();
 
     printf("Scheduler_Init() cagirildi.\n");
 }
 
 void Scheduler_AddTask(Task *task)
 {
-    if (task == NULL)
-        return;
+    if (!task) return;
 
-    if (task->priority == 0)
-    {
+    if (task->priority == 0) {
         /* Gerçek zamanlı görev */
         xQueueSend(rtQueue, &task, 0);
-    }
-    else
-    {
-        /* Kullanıcı görevi → MLFQ */
-        MLFQ_AddTask(task);   // Kişi 3
+    } else {
+        /* Kullanıcı görev */
+        MLFQ_AddTask(task);
     }
 }
 
 void Scheduler_Tick(int current_time)
 {
-    Task *nextTask = NULL;
+    Task *run = NULL;
 
-    /* 1️⃣ RT kuyruğu dolu mu? */
-    if (uxQueueMessagesWaiting(rtQueue) > 0)
-    {
-        /* Çalışan görev varsa ve RT değilse askıya al */
-        if (currentTask && currentTask->priority != 0)
-        {
-            Task_Suspend(currentTask);   // Kişi 4 (log basacak)
+    /* 1) RT non-preemptive: varsa bitene kadar devam */
+    if (currentRT && currentRT->remaining_time > 0) {
+        run = currentRT;
+    } else {
+        currentRT = NULL;
+
+        /* 2) RT kuyruğu dolu mu? (RT her zaman öncelikli) */
+        if (uxQueueMessagesWaiting(rtQueue) > 0) {
+            xQueueReceive(rtQueue, &run, 0);
+            currentRT = run;
+        } else {
+            /* 3) RT yoksa -> kullanıcı görevlerinden en yüksek öncelikliyi al */
+            run = MLFQ_GetNextTask();
         }
-
-        /* RT kuyruğundan FCFS görev al */
-        xQueueReceive(rtQueue, &nextTask, 0);
-    }
-    else
-    {
-        /* 2️⃣ RT yoksa → kullanıcı görevleri (MLFQ) */
-        nextTask = MLFQ_GetNextTask();   // Kişi 3
     }
 
-    /* Çalışacak görev yoksa çık */
-    if (nextTask == NULL)
+    if (!run) return;
+
+    /* CPU'ya yeni seçildiyse log bas */
+    if (run != lastDispatched) {
+        Task_OnDispatch(run, current_time);
+        lastDispatched = run;
+    }
+
+    /* 1 saniye çalıştır */
+    Task_RunOneSecond(run, current_time);
+
+    /* 20 saniye kuralı */
+    if (run->executed_time >= 20) {
+        Task_Terminate(run, current_time);
+        if (run == currentRT) currentRT = NULL;
+        if (run == lastDispatched) lastDispatched = NULL;
         return;
-
-    currentTask = nextTask;
-
-    /* 3️⃣ Görevi 1 saniye çalıştır */
-    Task_RunOneSecond(currentTask);   // Kişi 4
-
-    /* 4️⃣ Çalışma sonrası durum */
-    if (currentTask->remaining_time <= 0)
-    {
-        /* Görev bitti */
-        Task_Finish(currentTask);     // Kişi 4
-        currentTask = NULL;
     }
-    else
-    {
-        /* Görev bitmediyse */
-        if (currentTask->priority == 0)
-        {
-            /* RT görev tekrar RT kuyruğuna */
-            xQueueSend(rtQueue, &currentTask, 0);
-        }
-        else
-        {
-            /* Kullanıcı görev → MLFQ’de bir alt seviyeye */
-            MLFQ_DemoteTask(currentTask);   // Kişi 3
-        }
+
+    /* Bitti mi? */
+    if (run->remaining_time <= 0) {
+        Task_Finish(run, current_time);
+        if (run == currentRT) currentRT = NULL;
+        if (run == lastDispatched) lastDispatched = NULL;
+        return;
     }
+
+    /* Bitmediyse: RT ise aynı görev devam eder, User ise MLFQ'ya geri dön */
+    if (run->priority == 0) {
+        currentRT = run;
+    } else {
+        MLFQ_RequeueAfterQuantum(run, current_time);
+        /* User görev her tick sonunda CPU'dan iner */
+        if (run == lastDispatched) lastDispatched = NULL;
+    }
+}
+
+bool Scheduler_HasPendingWork(void)
+{
+    if (currentRT && currentRT->remaining_time > 0) return true;
+    if (uxQueueMessagesWaiting(rtQueue) > 0) return true;
+    if (MLFQ_HasReadyTasks()) return true;
+    return false;
 }
