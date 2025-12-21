@@ -1,17 +1,9 @@
-#ifndef SCHEDULER_H
-#define SCHEDULER_H
+#ifndef SIMULATION_H
+#define SIMULATION_H
 
-#include <stdbool.h>
-
-/* İleri bildirim (Task yapısını tasks.h tanımlar) */
-typedef struct Task Task;
-
-/* Scheduler arayüzü */
-void Scheduler_Init(void);
-void Scheduler_Tick(int current_time);
-void Scheduler_AddTask(Task *task);
-
-/* Simülasyon döngüsünü bitirmek için: sistemde iş kaldı mı? */
-bool Scheduler_HasPendingWork(void);
+/* * Verilen giriş dosyasını okur ve simülasyonu başlatır.
+ * Dosya formatı: <varış>, <öncelik>, <süre>
+ */
+void Simulation_Run(const char* input_file);
 
 #endif

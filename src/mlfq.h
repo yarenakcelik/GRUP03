@@ -4,14 +4,23 @@
 #include <stdbool.h>
 #include "tasks.h"
 
-/* 3 seviyeli geri beslemeli scheduler (prio 1-3). Kuantum q=1 sn. */
+/* * Çok Seviyeli Geri Beslemeli Kuyruk (MLFQ) Yönetimi 
+ * Öncelik seviyeleri: 1 (Yüksek), 2 (Orta), 3 (Düşük/Round Robin)
+ */
+
+/* MLFQ kuyruklarını (q1, q2, q3) oluşturur */
 void MLFQ_Init(void);
+
+/* Bir kullanıcı görevini uygun öncelik kuyruğuna ekler */
 void MLFQ_AddTask(Task* task);
+
+/* Kuyruklardan en yüksek öncelikli olan görevi seçip getirir */
 Task* MLFQ_GetNextTask(void);
 
-/* 1sn kuantum sonrası: bitmediyse prio düşür (max 3) ve yeniden kuyruğa al */
+/* Kuantum (1sn) sonunda bitmeyen görevin önceliğini düşürüp tekrar sıraya sokar */
 void MLFQ_RequeueAfterQuantum(Task* task, int current_time);
 
+/* MLFQ sisteminde bekleyen herhangi bir görev var mı? */
 bool MLFQ_HasReadyTasks(void);
 
 #endif

@@ -1,92 +1,72 @@
 #include <stdio.h>
-
 #include "mlfq.h"
-
 #include "FreeRTOS.h"
 #include "queue.h"
 
-/* Kuyruk kapasitesi: testlerde yetmesi için makul bir değer */
-#define MLFQ_Q_CAP 64
+/* Kuyruk Tanımları */
+static QueueHandle_t q1; /* Öncelik 1 (Yüksek) */
+static QueueHandle_t q2; /* Öncelik 2 (Orta) */
+static QueueHandle_t q3; /* Öncelik 3+ (Düşük / Round Robin) */
 
-static QueueHandle_t q1;
-static QueueHandle_t q2;
-static QueueHandle_t q3;
-
+/* Öncelik değerine göre doğru kuyruğu seçen yardımcı fonksiyon */
 static QueueHandle_t prio_to_queue(int prio)
 {
     switch (prio) {
     case 1: return q1;
     case 2: return q2;
-    default: return q3;
+    /* Öncelik 3 ve daha büyüklerin (4, 5...) hepsi Round Robin kuyruğuna gider */
+    default: return q3; 
     }
 }
 
 void MLFQ_Init(void)
 {
-    q1 = xQueueCreate(MLFQ_Q_CAP, sizeof(Task*));
-    q2 = xQueueCreate(MLFQ_Q_CAP, sizeof(Task*));
-    q3 = xQueueCreate(MLFQ_Q_CAP, sizeof(Task*));
-
-    if (!q1 || !q2 || !q3) {
-        printf("MLFQ_Init(): queue create failed!\n");
-    }
+    /* Kuyrukları oluşturuyoruz */
+    q1 = xQueueCreate(16, sizeof(Task*));
+    q2 = xQueueCreate(16, sizeof(Task*));
+    q3 = xQueueCreate(16, sizeof(Task*));
 }
 
 void MLFQ_AddTask(Task* task)
 {
     if (!task) return;
-
-    /* Güvenlik: prio 1-3 aralığı */
-    if (task->priority < 1) task->priority = 1;
-    if (task->priority > 3) task->priority = 3;
-
-    QueueHandle_t q = prio_to_queue(task->priority);
-    xQueueSend(q, &task, 0);
+    
+    /* ÖNEMLİ: Önceliği 3'e sabitleme kodunu kaldırdık.
+       Böylece ekranda "öncelik: 4", "öncelik: 5" görebileceğiz.
+       Ama hepsi q3 kuyruğuna gidip sırayla çalışacak. */
+    
+    QueueHandle_t target = prio_to_queue(task->priority);
+    xQueueSend(target, &task, 0);
 }
 
 Task* MLFQ_GetNextTask(void)
 {
-    Task* t = NULL;
+    Task* task = NULL;
 
+    /* Önce Q1, sonra Q2, en son Q3 (Round Robin) kontrol edilir */
     if (uxQueueMessagesWaiting(q1) > 0) {
-        xQueueReceive(q1, &t, 0);
-        return t;
+        xQueueReceive(q1, &task, 0);
+    } 
+    else if (uxQueueMessagesWaiting(q2) > 0) {
+        xQueueReceive(q2, &task, 0);
+    } 
+    else if (uxQueueMessagesWaiting(q3) > 0) {
+        xQueueReceive(q3, &task, 0);
     }
 
-    if (uxQueueMessagesWaiting(q2) > 0) {
-        xQueueReceive(q2, &t, 0);
-        return t;
-    }
-
-    if (uxQueueMessagesWaiting(q3) > 0) {
-        xQueueReceive(q3, &t, 0);
-        return t;
-    }
-
-    return NULL;
+    return task;
 }
 
+/* Round Robin mantığı: Görev bitmediyse tekrar kuyruğun arkasına atılır */
 void MLFQ_RequeueAfterQuantum(Task* task, int current_time)
 {
-    if (!task) return;
-
-    /* 1 saniye çalıştı, bitmediyse askıya alınacak */
-    if (task->remaining_time > 0) {
-        /* Öncelik düşürme (mümkünse): 1->2->3 */
-        if (task->priority < 3) {
-            task->priority += 1;
-        }
-
-        Task_Suspend(task, current_time);
-
-        QueueHandle_t q = prio_to_queue(task->priority);
-        xQueueSend(q, &task, 0);
-    }
+    /* Not: Öncelik artırma işlemi Scheduler.c içinde yapılıyor */
+    MLFQ_AddTask(task);
 }
 
 bool MLFQ_HasReadyTasks(void)
 {
-    return (uxQueueMessagesWaiting(q1) > 0) ||
-           (uxQueueMessagesWaiting(q2) > 0) ||
-           (uxQueueMessagesWaiting(q3) > 0);
+    return (uxQueueMessagesWaiting(q1) > 0 || 
+            uxQueueMessagesWaiting(q2) > 0 || 
+            uxQueueMessagesWaiting(q3) > 0);
 }
