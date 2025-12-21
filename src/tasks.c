@@ -1,19 +1,49 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
+
 #include "tasks.h"
 
-/* * YARDIMCI FONKSİYON: Durum Yazdırma
- * Hocanın istediği format: 
- * "0.0000 sn proses yürütülüyor (id:0000  öncelik:1  kalan süre:2 sn)"
- */
-static void PrintState(const char* state_msg, Task* t, int current_time)
+/* =======================
+   ANSI RENK TANIMLARI
+   ======================= */
+#define RED     "\033[31m"
+#define GREEN   "\033[32m"
+#define YELLOW  "\033[33m"
+#define BLUE    "\033[34m"
+#define MAGENTA "\033[35m"
+#define RESET   "\033[0m"
+
+/* Task ID’ye göre renk seç */
+static const char* Task_GetColor(int id)
 {
-    /* %.4f ile ondalıklı zaman, %-10s ile durum mesajını hizalıyoruz */
-    printf("%.4f sn proses %-12s (id:%04d   oncelik:%d  kalan sure:%d sn)\n", 
-           (float)current_time, state_msg, t->id, t->priority, t->remaining_time);
+    switch (id % 5) {
+        case 0: return RED;
+        case 1: return GREEN;
+        case 2: return YELLOW;
+        case 3: return BLUE;
+        default: return MAGENTA;
+    }
 }
 
-/* Görev oluşturma ve başlatma fonksiyonu */
+/* =======================
+   TASK BİLGİ BAŞLIĞI
+   ======================= */
+static void Task_PrintHeader(const Task* t)
+{
+    const char* color = Task_GetColor(t->id);
+    printf("%s[Task %d | Prio=%d | Rem=%d | Exec=%d]%s\n",
+           color,
+           t->id,
+           t->priority,
+           t->remaining_time,
+           t->executed_time,
+           RESET);
+}
+
+/* =======================
+   TASK OLUŞTURMA
+   ======================= */
 Task* Task_Create(int id, int arrival_time, int priority, int duration_seconds)
 {
     Task* t = (Task*)malloc(sizeof(Task));
@@ -24,71 +54,103 @@ Task* Task_Create(int id, int arrival_time, int priority, int duration_seconds)
     t->priority = priority;
     t->remaining_time = duration_seconds;
     t->executed_time = 0;
-    t->started = false; /* Henüz işlemciye girmedi */
+    t->started = false;
 
     return t;
 }
 
-/* Görev işlemciye verildiğinde çağrılır */
+/* =======================
+   DISPATCH (BAŞLADI / DEVAM)
+   ======================= */
 void Task_OnDispatch(Task* task, int current_time)
 {
     if (!task) return;
 
+    const char* color = Task_GetColor(task->id);
+
     if (!task->started) {
         task->started = true;
-        /* İlk kez başlıyorsa "başladı" yaz */
-        PrintState("basladi", task, current_time);
+        printf("%s[t=%d] BAŞLADI  ", color, current_time);
     } else {
-        /* Kaldığı yerden devam ediyorsa RT ise "yürütülüyor", User ise yine "başladı" diyebiliriz.
-           Hocanın çıktısına uyum sağlamak için RT görevlere öncelik veriyoruz. */
-        if(task->priority == 0)
-             PrintState("yurutuluyor", task, current_time);
-        else
-             PrintState("basladi", task, current_time);
+        printf("%s[t=%d] DEVAM    ", color, current_time);
     }
+
+    Task_PrintHeader(task);
 }
 
-/* Görev her 1 saniye çalıştığında çağrılır */
+/* =======================
+   1 SANİYELİK ÇALIŞMA
+   ======================= */
 void Task_RunOneSecond(Task* task, int current_time)
 {
     if (!task) return;
-    
-    /* RT (Prio 0) görevleri her saniye ekranda "yürütülüyor" olarak görünmeli */
-    if (task->priority == 0 && task->started) {
-        /* Not: Dispatch zaten bastı, burası ara saniyeler için gerekirse açılabilir.
-           Şimdilik Scheduler tarafında kontrol ediyoruz. */
-    }
+
+    const char* color = Task_GetColor(task->id);
+
+    printf("%s[t=%d] YÜRÜTÜLÜYOR Task %d (kalan=%d)%s\n",
+           color,
+           current_time,
+           task->id,
+           task->remaining_time,
+           RESET);
 
     task->remaining_time -= 1;
     task->executed_time += 1;
 }
 
-/* Sadece RT görevlerin her saniye ekrana log basmasını sağlayan fonksiyon */
-void Task_LogRunning(Task* task, int current_time) {
-    if(task->priority == 0) {
-        PrintState("yurutuluyor", task, current_time);
-    }
-}
-
-/* Görev süresi dolup askıya alındığında (User Tasks) */
+/* =======================
+   ASKIYA ALMA
+   ======================= */
 void Task_Suspend(Task* task, int current_time)
 {
     if (!task) return;
-    PrintState("askida", task, current_time);
+
+    const char* color = Task_GetColor(task->id);
+
+    printf("%s[t=%d] ASKIYA ALINDI Task %d | YeniPrio=%d | Kalan=%d%s\n",
+           color,
+           current_time,
+           task->id,
+           task->priority,
+           task->remaining_time,
+           RESET);
 }
 
-/* Görev başarıyla bittiğinde */
+/* =======================
+   NORMAL BİTİŞ
+   ======================= */
 void Task_Finish(Task* task, int current_time)
 {
     if (!task) return;
-    PrintState("sonlandi", task, current_time);
+
+    const char* color = Task_GetColor(task->id);
+
+    printf("%s[t=%d] SONLANDI Task %d (Tamamlandı)%s\n",
+           color,
+           current_time,
+           task->id,
+           RESET);
+
     free(task);
 }
 
-/* 20 saniye kuralına takılıp öldürüldüğünde */
+/* =======================
+   20 SANİYE KURALI (TERMINATE)
+   ======================= */
 void Task_Terminate(Task* task, int current_time)
 {
     if (!task) return;
-    PrintState("zamanasimi", task, current_time);
+
+    const char* color = Task_GetColor(task->id);
+
+    printf("%s[t=%d] TERMINATE (20s) Task %d | Prio=%d | Kalan=%d | Exec=%d%s\n",
+           color,
+           current_time,
+           task->id,
+           task->priority,
+           task->remaining_time,
+           task->executed_time,
+           RESET);
+
     free(task);
 }
