@@ -1,0 +1,13 @@
+﻿# build artifacts
+*.o
+freertos_sim
+freertos_sim.exe
+
+# backup folders
+FreeRTOS_empty_backup/
+
+# OS junk
+.DS_Store
+
+FreeRTOS/
+
