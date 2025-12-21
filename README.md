@@ -8,7 +8,7 @@ Bu proje, FreeRTOS görev zamanlayıcısının (scheduler) çalışma mantığı
 * **B231210025 - Ceyda Karabulut**
 * **B231210067 - Yağız Berke Su**
 * **B231210069 - Yiğit Yılmaz**
-* **B231210007 - Yusuf Emir Ekinci** (Reporter & Quality Control)
+* **B231210007 - Yusuf Emir Ekinci** 
 
 ##  Proje Özellikleri ve Algoritma
 Simülasyon, 4 seviyeli bir öncelik kuyruğu yapısı kullanır:
