@@ -3,14 +3,14 @@
 
 Bu proje, FreeRTOS görev zamanlayıcısının (scheduler) çalışma mantığını PC üzerinde (Linux/POSIX) simüle etmek amacıyla geliştirilmiştir.
 
-## 👥 Grup Üyeleri
+##  Grup Üyeleri
 * **B231210087 - Yaren Akçelik**
 * **B231210025 - Ceyda Karabulut**
 * **B231210067 - Yağız Berke Su**
 * **B231210069 - Yiğit Yılmaz**
 * **B231210007 - Yusuf Emir Ekinci** (Reporter & Quality Control)
 
-## 🚀 Proje Özellikleri ve Algoritma
+##  Proje Özellikleri ve Algoritma
 Simülasyon, 4 seviyeli bir öncelik kuyruğu yapısı kullanır:
 
 1.  **Öncelik 0 (Real-Time):**
