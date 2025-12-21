@@ -2,11 +2,13 @@
 İşletim Sistemleri dersi FreeRTOS PC Scheduler projesi
 
 
+Bu proje, FreeRTOS çekirdeğini PC üzerinde POSIX portu ile çalıştırarak 4 seviyeli öncelikli scheduler simülasyonu yapar.
 
-
-
-
-
+Özellikler:
+- **Priority 0 (Real-Time):** FCFS ve **non-preemptive** (bitene kadar kesilmez)
+- **Priority 1–3 (User Jobs):** 1 saniyelik kuantum ile **3 seviyeli geri beslemeli scheduler (MLFQ)**
+- **Priority 3:** Round Robin
+- **20 saniye kuralı:** Bir görev toplam 20 saniye çalışırsa terminate edilir.
 
 
 
